@@ -1,0 +1,1823 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🪐</text></svg>">
+  <title>MemoryGraph — Visual Knowledge & Media OS</title>
+  
+  <!-- Leaflet Map CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070b14;
+      --panel: #0f172a;
+      --panel-glass: rgba(15, 23, 42, 0.85);
+      --panel-card: rgba(30, 41, 59, 0.65);
+      --line: #1e293b;
+      --line-bright: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent-cyan: #38bdf8;
+      --accent-purple: #a78bfa;
+      --accent-rose: #fb7185;
+      --accent-amber: #fbbf24;
+      --accent-emerald: #34d399;
+      --accent-sky: #60a5fa;
+      --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 15% 10%, #172554 0%, transparent 40%),
+                  radial-gradient(circle at 85% 90%, #2e1065 0%, transparent 40%),
+                  var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    button, input, select { font: inherit; }
+    button { color: inherit; border: none; background: none; cursor: pointer; }
+
+    /* ============ SHELL LAYOUT ============ */
+    .shell {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      min-height: 100vh;
+    }
+
+    /* ============ SIDEBAR ============ */
+    aside {
+      background: var(--panel-glass);
+      backdrop-filter: blur(20px);
+      border-right: 1px solid var(--line);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      z-index: 100;
+    }
+    aside::-webkit-scrollbar { width: 4px; }
+    aside::-webkit-scrollbar-thumb { background: var(--line-bright); border-radius: 2px; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .logo-orb {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      box-shadow: 0 0 24px rgba(56, 189, 248, 0.35);
+      flex-shrink: 0;
+    }
+    .brand-text strong { display: block; font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand-text small { color: var(--muted); font-size: 10px; }
+
+    /* Navigation */
+    .nav-label {
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      padding: 4px 10px 2px;
+    }
+    .nav-group { display: grid; gap: 3px; }
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      color: var(--muted);
+      font-weight: 500;
+      font-size: 13px;
+      transition: all 0.15s ease;
+      border: 1px solid transparent;
+    }
+    .nav-btn:hover { background: rgba(255, 255, 255, 0.05); color: #fff; }
+    .nav-btn.active {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.15), rgba(167, 139, 250, 0.15));
+      color: #fff;
+      border-color: rgba(56, 189, 248, 0.3);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    }
+    .nav-btn .icon { font-size: 15px; width: 20px; text-align: center; }
+
+    /* Sidebar Sections */
+    .sidebar-section {
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 12px;
+    }
+    .sidebar-section h4 {
+      color: var(--muted);
+      text-transform: uppercase;
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      margin-bottom: 8px;
+    }
+    .stat-row { display: flex; justify-content: space-between; padding: 3px 0; color: var(--muted); }
+    .stat-row b { color: var(--text); }
+
+    .ai-prompts { display: flex; flex-direction: column; gap: 4px; }
+    .ai-chip {
+      background: rgba(30, 41, 59, 0.6);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-size: 11px;
+      color: #cbd5e1;
+      text-align: left;
+      transition: all 0.15s;
+    }
+    .ai-chip:hover { background: rgba(56, 189, 248, 0.15); border-color: var(--accent-cyan); color: #fff; }
+
+    /* ============ MAIN AREA ============ */
+    main {
+      padding: 20px 28px 64px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-height: 100vh;
+      overflow-y: auto;
+    }
+    main::-webkit-scrollbar { width: 6px; }
+    main::-webkit-scrollbar-thumb { background: var(--line-bright); border-radius: 3px; }
+
+    /* Header & Global Search */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .header-titles h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; }
+    .header-titles p { color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+    .search-box {
+      flex: 1 1 320px;
+      max-width: 560px;
+      position: relative;
+    }
+    .search-box input {
+      width: 100%;
+      background: var(--panel-glass);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 14px 10px 38px;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
+      transition: all 0.2s;
+    }
+    .search-box input:focus { border-color: var(--accent-cyan); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.15); }
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 14px;
+      pointer-events: none;
+    }
+
+    /* View Sections */
+    .view-content { display: none; flex: 1; min-height: 0; }
+    .view-content.active { display: flex; flex-direction: column; animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Filters Bar */
+    .filter-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 6px 10px;
+      background: var(--panel-glass);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    .filter-pill {
+      padding: 5px 12px;
+      border-radius: 18px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      border: 1px solid transparent;
+      transition: all 0.15s;
+    }
+    .filter-pill:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
+    .filter-pill.active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+    .filter-count { margin-left: auto; font-size: 12px; color: var(--muted); }
+
+    /* =======================================================
+       TIMELINE VIEW — VIRTUALIZED, STICKY HEADERS, INFINITE SCROLL
+       ======================================================= */
+    .timeline-scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      position: relative;
+      min-height: 0;
+    }
+    .timeline-scroll-area::-webkit-scrollbar { width: 6px; }
+    .timeline-scroll-area::-webkit-scrollbar-thumb { background: var(--line-bright); border-radius: 3px; }
+
+    .timeline-stream { display: flex; flex-direction: column; gap: 20px; padding-bottom: 40px; }
+
+    /* Sticky Year/Month Headers */
+    .timeline-year-header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: linear-gradient(180deg, var(--bg) 0%, rgba(7, 11, 20, 0.95) 80%, transparent 100%);
+      padding: 12px 0 18px;
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+    .timeline-year-header h2 {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .timeline-year-header .year-count {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--panel-card);
+      padding: 2px 10px;
+      border-radius: 12px;
+    }
+
+    .timeline-month-header {
+      position: sticky;
+      top: 58px;
+      z-index: 15;
+      background: linear-gradient(180deg, rgba(7, 11, 20, 0.98) 0%, rgba(7, 11, 20, 0.92) 80%, transparent 100%);
+      padding: 6px 0 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .timeline-month-header .month-line {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, var(--line-bright), transparent);
+    }
+
+    /* Event Card */
+    .event-card {
+      background: var(--panel-glass);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+    .event-card:hover { border-color: var(--line-bright); }
+    .event-header {
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.02);
+    }
+    .event-orb {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-purple);
+      box-shadow: 0 0 12px var(--accent-purple);
+      flex-shrink: 0;
+    }
+    .event-title { font-size: 14px; font-weight: 600; }
+    .event-meta { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+    .event-badge {
+      background: rgba(255, 255, 255, 0.06);
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Media Grid Inside Events */
+    .media-grid {
+      padding: 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+    }
+
+    /* Item Card */
+    .item-card {
+      background: var(--panel-card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .item-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent-cyan);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+    .item-thumb {
+      height: 110px;
+      background: #090e17;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 22px;
+      position: relative;
+    }
+    .item-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .item-type-tag {
+      position: absolute;
+      bottom: 5px;
+      right: 5px;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(4px);
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-size: 9px;
+      font-weight: 700;
+    }
+    .item-info { padding: 8px 10px; }
+    .item-info strong { display: block; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .item-info small { color: var(--muted); font-size: 10px; display: block; margin-top: 1px; }
+
+    /* Lazy-load placeholder */
+    .item-card[data-lazy="true"] .item-thumb img {
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .item-card[data-lazy="loaded"] .item-thumb img {
+      opacity: 1;
+    }
+
+    /* =======================================================
+       CALENDAR VIEW — GOOGLE CALENDAR STYLE
+       ======================================================= */
+    .calendar-wrapper {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .calendar-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      flex-shrink: 0;
+    }
+    .calendar-nav-btns {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .cal-nav-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--panel-glass);
+      border: 1px solid var(--line);
+      color: #fff;
+      font-size: 16px;
+      display: grid;
+      place-items: center;
+      transition: all 0.15s;
+    }
+    .cal-nav-btn:hover { border-color: var(--accent-cyan); background: rgba(56, 189, 248, 0.1); }
+    .cal-month-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .cal-today-btn {
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--accent-cyan);
+      color: #070b14;
+      transition: all 0.15s;
+    }
+    .cal-today-btn:hover { opacity: 0.9; }
+
+    .calendar-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      grid-template-rows: auto;
+      gap: 1px;
+      background: var(--line);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      min-height: 0;
+    }
+    .cal-dow {
+      background: var(--panel);
+      padding: 8px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      text-align: center;
+    }
+    .cal-day {
+      background: var(--panel);
+      min-height: 90px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      overflow: hidden;
+      transition: background 0.15s;
+      cursor: pointer;
+      position: relative;
+    }
+    .cal-day:hover { background: rgba(30, 41, 59, 0.95); }
+    .cal-day.other-month { opacity: 0.35; }
+    .cal-day.today {
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .cal-day-num {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      align-self: flex-end;
+    }
+    .cal-day.today .cal-day-num {
+      color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.2);
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+    }
+    .cal-event-chip {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+      transition: all 0.12s;
+      border-left: 3px solid;
+    }
+    .cal-event-chip:hover { filter: brightness(1.3); }
+    .cal-event-chip.type-photo { background: rgba(167, 139, 250, 0.2); border-color: var(--accent-purple); color: var(--accent-purple); }
+    .cal-event-chip.type-screenshot { background: rgba(251, 191, 36, 0.2); border-color: var(--accent-amber); color: var(--accent-amber); }
+    .cal-event-chip.type-video { background: rgba(251, 113, 133, 0.2); border-color: var(--accent-rose); color: var(--accent-rose); }
+    .cal-event-chip.type-mixed { background: rgba(56, 189, 248, 0.2); border-color: var(--accent-cyan); color: var(--accent-cyan); }
+    .cal-overflow {
+      font-size: 10px;
+      color: var(--muted);
+      padding: 1px 4px;
+      cursor: pointer;
+    }
+    .cal-overflow:hover { color: var(--accent-cyan); }
+
+    .cal-day-detail-popup {
+      position: fixed;
+      z-index: 200;
+      background: var(--panel);
+      border: 1px solid var(--line-bright);
+      border-radius: 14px;
+      padding: 16px;
+      min-width: 280px;
+      max-width: 400px;
+      max-height: 420px;
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+      display: none;
+    }
+    .cal-day-detail-popup.show { display: block; animation: fadeIn 0.15s ease-out; }
+    .cal-day-detail-popup h4 { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+    .cal-popup-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--line);
+      cursor: pointer;
+    }
+    .cal-popup-item:last-child { border-bottom: none; }
+    .cal-popup-item:hover { color: var(--accent-cyan); }
+    .cal-popup-thumb {
+      width: 40px;
+      height: 40px;
+      border-radius: 6px;
+      background: #090e17;
+      overflow: hidden;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+    }
+    .cal-popup-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .cal-popup-info strong { display: block; font-size: 12px; }
+    .cal-popup-info small { color: var(--muted); font-size: 10px; }
+
+    /* =======================================================
+       KNOWLEDGE GRAPH VIEW
+       ======================================================= */
+    .graph-container {
+      position: relative;
+      flex: 1;
+      min-height: 520px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #111e38 0%, #060a12 75%);
+    }
+    #graph-canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+    #graph-canvas:active { cursor: grabbing; }
+
+    .graph-controls {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      display: flex;
+      gap: 6px;
+      background: var(--panel-glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 5px;
+      z-index: 10;
+    }
+    .layout-btn {
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      transition: all 0.15s;
+    }
+    .layout-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
+    .layout-btn.active {
+      background: var(--accent-cyan);
+      color: #070b14;
+      font-weight: 700;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.4);
+    }
+    .graph-hud {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      background: var(--panel-glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 11px;
+      color: var(--muted);
+      pointer-events: none;
+      z-index: 10;
+    }
+    .graph-zoom-actions {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      z-index: 10;
+    }
+    .zoom-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: var(--panel-glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--line);
+      color: #fff;
+      font-size: 16px;
+      display: grid;
+      place-items: center;
+      transition: all 0.15s;
+    }
+    .zoom-btn:hover { border-color: var(--accent-cyan); background: rgba(56, 189, 248, 0.1); }
+
+    /* =======================================================
+       WORLD MAP & PLACES VIEW
+       ======================================================= */
+    .map-wrapper {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 280px;
+      gap: 14px;
+      flex: 1;
+      min-height: 520px;
+    }
+    #places-map {
+      width: 100%;
+      height: 100%;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: #090e17;
+    }
+    .places-sidebar {
+      background: var(--panel-glass);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .places-sidebar h3 { font-size: 13px; font-weight: 700; color: #cbd5e1; }
+    .place-item {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--panel-card);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .place-item:hover { border-color: var(--accent-sky); background: rgba(96, 165, 250, 0.1); }
+    .place-item strong { display: block; font-size: 12px; color: #fff; }
+    .place-item small { color: var(--muted); font-size: 10px; }
+
+    /* =======================================================
+       SOFTWARE MANAGEMENT & SETTINGS VIEW
+       ======================================================= */
+    .manage-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .manage-card {
+      background: var(--panel-glass);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .manage-card h3 {
+      font-size: 15px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .manage-card p { color: var(--muted); font-size: 12px; }
+
+    .setting-control { display: flex; flex-direction: column; gap: 5px; }
+    .setting-control label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+    }
+    .setting-control input[type="range"] { width: 100%; accent-color: var(--accent-cyan); }
+    .cmd-box {
+      background: #040711;
+      border: 1px solid var(--line);
+      padding: 10px;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--accent-cyan);
+      word-break: break-all;
+    }
+    .btn-action {
+      background: var(--accent-cyan);
+      color: #070b14;
+      font-weight: 700;
+      padding: 9px 14px;
+      border-radius: 9px;
+      transition: all 0.15s;
+      text-align: center;
+      font-size: 13px;
+    }
+    .btn-action:hover { opacity: 0.9; transform: translateY(-1px); }
+
+    /* =======================================================
+       MEDIA DETAIL LIGHTBOX
+       ======================================================= */
+    dialog#detail-modal {
+      width: min(960px, calc(100vw - 32px));
+      background: #0b111e;
+      border: 1px solid var(--line-bright);
+      border-radius: 18px;
+      color: var(--text);
+      box-shadow: 0 40px 120px rgba(0, 0, 0, 0.8);
+      padding: 0;
+      overflow: hidden;
+      margin: auto;
+    }
+    dialog#detail-modal::backdrop { background: rgba(3, 7, 18, 0.85); backdrop-filter: blur(10px); }
+    .modal-grid {
+      display: grid;
+      grid-template-columns: minmax(300px, 1.4fr) minmax(260px, 1fr);
+      min-height: 480px;
+      max-height: 85vh;
+    }
+    .modal-preview {
+      background: #040711;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      overflow: hidden;
+      position: relative;
+    }
+    .modal-preview img, .modal-preview video {
+      max-width: 100%;
+      max-height: 75vh;
+      border-radius: 6px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+      object-fit: contain;
+    }
+    .modal-info {
+      padding: 24px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      border-left: 1px solid var(--line);
+    }
+    .modal-info h2 { font-size: 16px; font-weight: 700; word-break: break-all; }
+    .modal-meta-grid {
+      display: grid;
+      grid-template-columns: 90px 1fr;
+      gap: 6px 10px;
+      font-size: 12px;
+    }
+    .modal-meta-grid dt { color: var(--muted); }
+    .modal-meta-grid dd { color: #cbd5e1; word-break: break-all; }
+    .ocr-container {
+      background: #060a12;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: monospace;
+      font-size: 11px;
+      color: #94a3b8;
+      max-height: 160px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .ocr-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .copy-btn {
+      font-size: 11px;
+      padding: 3px 7px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      transition: all 0.15s;
+    }
+    .copy-btn:hover { background: var(--accent-cyan); color: #070b14; }
+
+    .modal-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--line);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      z-index: 10;
+    }
+    .modal-close:hover { border-color: var(--accent-rose); color: var(--accent-rose); }
+
+    .tag-pill {
+      display: inline-block;
+      margin: 2px 3px 2px 0;
+      padding: 1px 7px;
+      border-radius: 99px;
+      font-size: 10px;
+      background: rgba(52, 211, 153, 0.15);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      color: var(--accent-emerald);
+    }
+
+    /* ============ RESPONSIVE ============ */
+    @media (max-width: 860px) {
+      .shell { grid-template-columns: 1fr; }
+      aside { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--line); }
+      .map-wrapper { grid-template-columns: 1fr; height: auto; }
+      #places-map { height: 360px; }
+      .modal-grid { grid-template-columns: 1fr; }
+      .calendar-grid { min-height: 400px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="shell">
+  <!-- ============ SIDEBAR ============ -->
+  <aside>
+    <div class="brand">
+      <div class="logo-orb">🪐</div>
+      <div class="brand-text">
+        <strong>MemoryGraph</strong>
+        <small>Visual Knowledge OS</small>
+      </div>
+    </div>
+
+    <div class="nav-label">Views</div>
+    <nav class="nav-group">
+      <button class="nav-btn active" data-view="timeline">
+        <span class="icon">📅</span> Timeline Stream
+      </button>
+      <button class="nav-btn" data-view="calendar">
+        <span class="icon">🗓️</span> Calendar
+      </button>
+      <button class="nav-btn" data-view="graph">
+        <span class="icon">🪐</span> Structured Graph
+      </button>
+      <button class="nav-btn" data-view="map">
+        <span class="icon">🗺️</span> World Map
+      </button>
+      <button class="nav-btn" data-view="gallery">
+        <span class="icon">🖼️</span> Gallery
+      </button>
+    </nav>
+
+    <div class="nav-label">System</div>
+    <nav class="nav-group">
+      <button class="nav-btn" data-view="manage">
+        <span class="icon">⚙️</span> Settings & Export
+      </button>
+    </nav>
+
+    <!-- AI Smart Prompts -->
+    <section class="sidebar-section">
+      <h4>AI Smart Filters</h4>
+      <div class="ai-prompts">
+        <button class="ai-chip" data-ai="receipt">🧾 Receipts & Invoices</button>
+        <button class="ai-chip" data-ai="code">💻 Code & Terminal</button>
+        <button class="ai-chip" data-ai="video">🎬 Videos & Motion</button>
+        <button class="ai-chip" data-ai="gps">📍 GPS Geotagged</button>
+      </div>
+    </section>
+
+    <!-- Library Stats -->
+    <section class="sidebar-section">
+      <h4>Library Overview</h4>
+      <div class="stat-row"><span>Total Media</span><b id="stat-media">0</b></div>
+      <div class="stat-row"><span>Photos</span><b id="stat-photos">0</b></div>
+      <div class="stat-row"><span>Screenshots</span><b id="stat-screenshots">0</b></div>
+      <div class="stat-row"><span>Videos</span><b id="stat-videos">0</b></div>
+      <div class="stat-row"><span>Events</span><b id="stat-events">0</b></div>
+      <div class="stat-row"><span>Locations</span><b id="stat-places">0</b></div>
+    </section>
+
+    <section class="sidebar-section" style="margin-top: auto;">
+      <h4>Local Privacy</h4>
+      <p style="color: var(--muted); font-size: 10px;">100% Offline & Private. No photos or text leave your local machine.</p>
+    </section>
+  </aside>
+
+  <!-- ============ MAIN VIEW AREA ============ -->
+  <main>
+    <header>
+      <div class="header-titles">
+        <h1 id="view-title">Timeline Stream</h1>
+        <p id="view-subtitle">Chronological episodic view of your visual memory</p>
+      </div>
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="global-search" placeholder="Search filenames, OCR text, dates, cameras, topics..." autocomplete="off">
+      </div>
+    </header>
+
+    <!-- FILTERS BAR -->
+    <div class="filter-bar">
+      <button class="filter-pill active" data-filter="all">All Media</button>
+      <button class="filter-pill" data-filter="photo">📷 Photos</button>
+      <button class="filter-pill" data-filter="screenshot">🖥️ Screenshots</button>
+      <button class="filter-pill" data-filter="video">🎥 Videos</button>
+      <button class="filter-pill" data-filter="gps">📍 Geotagged</button>
+      <span class="filter-count" id="item-count">0 items</span>
+    </div>
+
+    <!-- VIEW 1: TIMELINE STREAM (Virtualized) -->
+    <section class="view-content active" id="view-timeline">
+      <div class="timeline-scroll-area" id="timeline-scroll">
+        <div class="timeline-stream" id="timeline-container"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: CALENDAR -->
+    <section class="view-content" id="view-calendar">
+      <div class="calendar-wrapper">
+        <div class="calendar-nav">
+          <div class="calendar-nav-btns">
+            <button class="cal-nav-btn" id="cal-prev-year" title="Previous Year">⏪</button>
+            <button class="cal-nav-btn" id="cal-prev" title="Previous Month">◀</button>
+          </div>
+          <h2 class="cal-month-title" id="cal-title">August 2026</h2>
+          <div class="calendar-nav-btns">
+            <button class="cal-nav-btn" id="cal-next" title="Next Month">▶</button>
+            <button class="cal-nav-btn" id="cal-next-year" title="Next Year">⏩</button>
+            <button class="cal-today-btn" id="cal-today">Today</button>
+          </div>
+        </div>
+        <div class="calendar-grid" id="calendar-grid"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: STRUCTURED KNOWLEDGE GRAPH -->
+    <section class="view-content" id="view-graph">
+      <div class="graph-container">
+        <div class="graph-controls">
+          <button class="layout-btn active" data-layout="orbit">🪐 Orbits</button>
+          <button class="layout-btn" data-layout="timeline_route">🚀 Route</button>
+          <button class="layout-btn" data-layout="constellation">🌌 Constellations</button>
+        </div>
+        <canvas id="graph-canvas"></canvas>
+        <div class="graph-hud">Scroll to Zoom · Drag to Pan · Click to Inspect</div>
+        <div class="graph-zoom-actions">
+          <button class="zoom-btn" id="zoom-in" title="Zoom In">+</button>
+          <button class="zoom-btn" id="zoom-out" title="Zoom Out">−</button>
+          <button class="zoom-btn" id="zoom-reset" title="Reset View">⊙</button>
+        </div>
+        <div class="manage-card">
+          <h3>☁️ Google Colab AI Pipeline</h3>
+          <p>Process your entire media library using free cloud GPUs. No API key needed.</p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-action" style="flex:1;" onclick="copyBundleCmd()">📦 Copy Bundle Command</button>
+            <button class="btn-action" style="flex:1;" onclick="copyApplyCmd()">📥 Copy Apply-AI Command</button>
+          </div>
+          <div class="cmd-box" style="margin-top:4px; font-size:10px;">
+            Step 1: <code>python -m memorygraph bundle ./output</code><br>
+            Step 2: Upload colab_bundle.zip to Colab notebook<br>
+            Step 3: <code>python -m memorygraph apply-ai enriched_metadata.json</code>
+          </div>
+        </div>
+      </div>
+    </section>
+    </section>
+
+    <!-- VIEW 4: WORLD MAP & PLACES -->
+    <section class="view-content" id="view-map">
+      <div class="map-wrapper">
+        <div id="places-map"></div>
+        <div class="places-sidebar">
+          <h3>📍 Locations & Places</h3>
+          <div id="places-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: MEDIA GALLERY -->
+    <section class="view-content" id="view-gallery">
+      <div class="media-grid" id="gallery-container" style="padding:0;"></div>
+    </section>
+
+    <!-- VIEW 6: SOFTWARE MANAGEMENT & SETTINGS -->
+    <section class="view-content" id="view-manage">
+      <div class="manage-grid">
+        <div class="manage-card">
+          <h3>📁 Library Source</h3>
+          <p>Root folder location indexed in this session.</p>
+          <div class="cmd-box" id="cfg-source-root">Loading...</div>
+          <div class="stat-row"><span>Schema</span><b id="cfg-schema-ver">1</b></div>
+          <div class="stat-row"><span>Generated</span><b id="cfg-generated-at">—</b></div>
+          <button class="btn-action" onclick="copyRescanCmd()">📋 Copy Rescan CLI Command</button>
+        </div>
+        <div class="manage-card">
+          <h3>⏱️ Event Gap Clustering</h3>
+          <p>Adjust the time gap used to auto-group media into episodic events.</p>
+          <div class="setting-control">
+            <label><span>Event Time Gap</span> <b id="gap-val">3.0 h</b></label>
+            <input type="range" id="gap-slider" min="0.5" max="12" step="0.5" value="3.0">
+          </div>
+        </div>
+        <div class="manage-card">
+          <h3>🔍 OCR & Perception</h3>
+          <p>Optical character recognition settings for screenshots.</p>
+          <div class="stat-row"><span>OCR Engine</span><b id="cfg-ocr-engine">Off</b></div>
+          <div class="stat-row"><span>Languages</span><b id="cfg-ocr-langs">en</b></div>
+          <div class="stat-row"><span>OCR Items</span><b id="cfg-ocr-count">0</b></div>
+        </div>
+        <div class="manage-card">
+          <h3>🪐 Graph Tuning</h3>
+          <p>Customize orbital radius and spacing of graph nodes.</p>
+          <div class="setting-control">
+            <label><span>Orbital Radius</span> <b id="orbit-scale-val">1.0x</b></label>
+            <input type="range" id="orbit-scale-slider" min="0.5" max="2.0" step="0.1" value="1.0">
+          </div>
+        </div>
+        <div class="manage-card">
+          <h3>📦 Export & Portability</h3>
+          <p>Export your processed data into open format files.</p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-action" style="flex:1;" onclick="exportIndexJson()">JSON Index</button>
+            <button class="btn-action" style="flex:1;" onclick="exportGraphJson()">JSON Graph</button>
+          </div>
+        </div>
+        <div class="manage-card">
+          <h3>🤖 AI Vision API</h3>
+          <p>Configure an API key for AI-powered media description and semantic search.</p>
+          <div class="setting-control">
+            <label>Provider</label>
+            <select id="ai-provider" style="background:var(--panel); border:1px solid var(--line); color:#fff; padding:8px 10px; border-radius:8px; outline:none;">
+              <option value="none">None (Offline Only)</option>
+              <option value="openai">OpenAI (GPT-4 Vision)</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="ollama">Ollama (Local)</option>
+            </select>
+          </div>
+          <div class="setting-control">
+            <label>API Key</label>
+            <input type="password" id="ai-api-key" placeholder="sk-..." style="background:var(--panel); border:1px solid var(--line); color:#fff; padding:8px 10px; border-radius:8px; outline:none;">
+          </div>
+          <p style="font-size:10px;">Keys are stored in local <code>.memorygraph.env</code> only. Never sent anywhere except the provider.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- MEDIA DETAIL LIGHTBOX -->
+<dialog id="detail-modal">
+  <button class="modal-close" id="modal-close-btn">✕</button>
+  <div class="modal-grid">
+    <div class="modal-preview" id="modal-preview-box"></div>
+    <div class="modal-info" id="modal-info-box"></div>
+  </div>
+</dialog>
+
+<!-- CALENDAR DAY DETAIL POPUP -->
+<div class="cal-day-detail-popup" id="cal-popup"></div>
+
+<script>
+  /* ================================================================
+     DATA & STATE
+     ================================================================ */
+  const DATA = {{ data_json | safe }};
+  let items = DATA.items || [];
+  let events = DATA.events || [];
+  let graph = DATA.graph || { nodes: [], edges: [] };
+  
+  const itemMap = new Map(items.map(i => [i.id, i]));
+
+  const state = {
+    view: 'timeline',
+    filter: 'all',
+    search: '',
+    graphLayout: 'orbit',
+    graphTransform: { x: 0, y: 0, scale: 1 },
+    eventGapHours: 3.0,
+    orbitRadiusScale: 1.0,
+    calYear: new Date().getFullYear(),
+    calMonth: new Date().getMonth(),
+  };
+
+  /* ================================================================
+     HELPERS
+     ================================================================ */
+  const esc = s => String(s ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+  const fmtDate = iso => {
+    if (!iso) return 'Unknown';
+    try { return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)); }
+    catch { return iso; }
+  };
+  const fmtDuration = sec => sec == null ? '—' : `${Math.floor(sec/60)}:${String(Math.round(sec%60)).padStart(2,'0')}`;
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+  function matchesFilter(item) {
+    if (state.filter === 'photo' && item.media_type !== 'photo') return false;
+    if (state.filter === 'screenshot' && item.media_type !== 'screenshot') return false;
+    if (state.filter === 'video' && item.media_type !== 'video') return false;
+    if (state.filter === 'gps' && !item.gps) return false;
+    if (state.search) {
+      const q = state.search.toLowerCase();
+      const h = [item.filename, item.relative_path, item.timestamp, item.media_type,
+        item.ocr_text, ...(item.topics || []), item.camera_make, item.camera_model,
+        item.ai_description, item.ai_transcript, item.ai_scene
+      ].join(' ').toLowerCase();
+      if (!h.includes(q)) return false;
+    }
+    return true;
+  }
+
+  /* ================================================================
+     STATS
+     ================================================================ */
+  function updateStats() {
+    document.querySelector('#stat-media').textContent = items.length;
+    document.querySelector('#stat-photos').textContent = items.filter(i => i.media_type === 'photo').length;
+    document.querySelector('#stat-screenshots').textContent = items.filter(i => i.media_type === 'screenshot').length;
+    document.querySelector('#stat-videos').textContent = items.filter(i => i.media_type === 'video').length;
+    document.querySelector('#stat-events').textContent = events.length;
+    document.querySelector('#stat-places').textContent = items.filter(i => i.gps).length;
+    document.querySelector('#cfg-source-root').textContent = DATA.source_root || 'Local';
+    document.querySelector('#cfg-generated-at').textContent = fmtDate(DATA.generated_at);
+    document.querySelector('#cfg-ocr-engine').textContent = DATA.processing?.ocr_engine || 'auto';
+    document.querySelector('#cfg-ocr-langs').textContent = DATA.processing?.ocr_languages || 'en';
+    document.querySelector('#cfg-ocr-count').textContent = items.filter(i => i.ocr_text).length;
+  }
+
+  /* ================================================================
+     ITEM CARD RENDERER
+     ================================================================ */
+  function renderCard(item) {
+    const thumb = item.thumbnail
+      ? `<img data-src="${esc(item.thumbnail)}" loading="lazy" alt="${esc(item.filename)}">`
+      : (item.media_type === 'video' ? '🎥' : item.media_type === 'screenshot' ? '🖥️' : '📷');
+    const tag = item.media_type === 'video' ? 'VID' : item.media_type === 'screenshot' ? 'SCR' : 'IMG';
+    return `
+      <div class="item-card" data-id="${esc(item.id)}" data-lazy="true">
+        <div class="item-thumb">${thumb}<span class="item-type-tag">${tag}</span></div>
+        <div class="item-info">
+          <strong>${esc(item.filename)}</strong>
+          <small>${esc(fmtDate(item.timestamp))}</small>
+        </div>
+      </div>`;
+  }
+
+  /* ================================================================
+     LAZY LOADING (Intersection Observer)
+     ================================================================ */
+  const lazyObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        const card = entry.target;
+        const img = card.querySelector('img[data-src]');
+        if (img) {
+          img.src = img.dataset.src;
+          img.removeAttribute('data-src');
+          card.setAttribute('data-lazy', 'loaded');
+        }
+        lazyObserver.unobserve(card);
+      }
+    });
+  }, { rootMargin: '200px' });
+
+  function observeLazyCards(container) {
+    container.querySelectorAll('.item-card[data-lazy="true"]').forEach(card => {
+      lazyObserver.observe(card);
+    });
+  }
+
+  /* ================================================================
+     TIMELINE VIEW — Virtualized with Sticky Year/Month Headers
+     ================================================================ */
+  function renderTimeline() {
+    const container = document.querySelector('#timeline-container');
+    const filteredItems = items.filter(matchesFilter);
+    document.querySelector('#item-count').textContent = `${filteredItems.length} items`;
+
+    const visibleSet = new Set(filteredItems.map(i => i.id));
+
+    // Group events by Year → Month
+    const yearMonthGroups = new Map();
+    events.forEach(ev => {
+      const evItems = (ev.media_ids || []).map(id => itemMap.get(id)).filter(i => i && visibleSet.has(i.id));
+      if (!evItems.length) return;
+      const dt = new Date(ev.start || evItems[0]?.timestamp);
+      const yearKey = dt.getFullYear();
+      const monthKey = `${yearKey}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+      const monthLabel = `${monthNames[dt.getMonth()]} ${yearKey}`;
+      if (!yearMonthGroups.has(yearKey)) yearMonthGroups.set(yearKey, new Map());
+      const monthMap = yearMonthGroups.get(yearKey);
+      if (!monthMap.has(monthKey)) monthMap.set(monthKey, { label: monthLabel, events: [] });
+      monthMap.get(monthKey).events.push({ ev, items: evItems });
+    });
+
+    if (!yearMonthGroups.size) {
+      container.innerHTML = `<div style="text-align:center; padding: 48px; color: var(--muted);">No media items match your criteria.</div>`;
+      return;
+    }
+
+    let html = '';
+    const sortedYears = [...yearMonthGroups.keys()].sort((a, b) => b - a);
+    sortedYears.forEach(year => {
+      const monthMap = yearMonthGroups.get(year);
+      const yearTotal = [...monthMap.values()].reduce((s, m) => s + m.events.reduce((s2, e) => s2 + e.items.length, 0), 0);
+      html += `<div class="timeline-year-header"><h2>${year}</h2><span class="year-count">${yearTotal} items</span></div>`;
+
+      const sortedMonths = [...monthMap.keys()].sort((a, b) => b.localeCompare(a));
+      sortedMonths.forEach(monthKey => {
+        const { label, events: monthEvents } = monthMap.get(monthKey);
+        html += `<div class="timeline-month-header">${label}<span class="month-line"></span></div>`;
+
+        monthEvents.forEach(({ ev, items: evItems }) => {
+          const topicsBadge = (ev.topics || []).slice(0, 3).map(t => `<span class="tag-pill">${esc(t)}</span>`).join('');
+          html += `
+            <article class="event-card">
+              <div class="event-header">
+                <span class="event-orb"></span>
+                <span class="event-title">${esc(ev.label)}</span>
+                <div class="event-meta">
+                  ${topicsBadge}
+                  <span class="event-badge">${evItems.length} items</span>
+                </div>
+              </div>
+              <div class="media-grid">${evItems.map(renderCard).join('')}</div>
+            </article>`;
+        });
+      });
+    });
+
+    container.innerHTML = html;
+    observeLazyCards(container);
+  }
+
+  /* ================================================================
+     GALLERY VIEW
+     ================================================================ */
+  function renderGallery() {
+    const container = document.querySelector('#gallery-container');
+    const filtered = items.filter(matchesFilter);
+    container.innerHTML = filtered.map(renderCard).join('');
+    observeLazyCards(container);
+  }
+
+  /* ================================================================
+     CALENDAR VIEW — Google Calendar Style
+     ================================================================ */
+  // Precompute items by date key (YYYY-MM-DD)
+  let itemsByDate = new Map();
+  function buildDateIndex() {
+    itemsByDate = new Map();
+    items.forEach(item => {
+      if (!item.timestamp) return;
+      const d = new Date(item.timestamp);
+      const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      if (!itemsByDate.has(key)) itemsByDate.set(key, []);
+      itemsByDate.get(key).push(item);
+    });
+  }
+
+  // Precompute events by date key
+  let eventsByDate = new Map();
+  function buildEventDateIndex() {
+    eventsByDate = new Map();
+    events.forEach(ev => {
+      if (!ev.start) return;
+      const d = new Date(ev.start);
+      const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      if (!eventsByDate.has(key)) eventsByDate.set(key, []);
+      eventsByDate.get(key).push(ev);
+    });
+  }
+
+  function renderCalendar() {
+    const grid = document.querySelector('#calendar-grid');
+    const year = state.calYear;
+    const month = state.calMonth;
+    document.querySelector('#cal-title').textContent = `${monthNames[month]} ${year}`;
+
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const startDow = firstDay.getDay(); // 0=Sun
+    const daysInMonth = lastDay.getDate();
+    const prevMonthLastDay = new Date(year, month, 0).getDate();
+
+    const today = new Date();
+    const todayKey = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+
+    let html = '';
+    // Day-of-week headers
+    ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(d => {
+      html += `<div class="cal-dow">${d}</div>`;
+    });
+
+    // Previous month trailing days
+    for (let i = startDow - 1; i >= 0; i--) {
+      const day = prevMonthLastDay - i;
+      const m = month === 0 ? 12 : month;
+      const y = month === 0 ? year - 1 : year;
+      const key = `${y}-${String(m).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+      html += renderCalDay(day, key, true, false);
+    }
+
+    // Current month days
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const isToday = key === todayKey;
+      html += renderCalDay(d, key, false, isToday);
+    }
+
+    // Next month leading days
+    const totalCells = startDow + daysInMonth;
+    const remaining = (7 - (totalCells % 7)) % 7;
+    for (let d = 1; d <= remaining; d++) {
+      const m = month + 2 > 12 ? 1 : month + 2;
+      const y = month + 2 > 12 ? year + 1 : year;
+      const key = `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      html += renderCalDay(d, key, true, false);
+    }
+
+    grid.innerHTML = html;
+  }
+
+  function renderCalDay(dayNum, dateKey, isOther, isToday) {
+    const dayItems = itemsByDate.get(dateKey) || [];
+    const dayEvents = eventsByDate.get(dateKey) || [];
+    const cls = `cal-day${isOther ? ' other-month' : ''}${isToday ? ' today' : ''}`;
+
+    let chipsHtml = '';
+    const maxChips = 3;
+
+    if (dayEvents.length) {
+      dayEvents.slice(0, maxChips).forEach(ev => {
+        const domType = ev.dominant_type || 'mixed';
+        chipsHtml += `<div class="cal-event-chip type-${domType}" data-event-id="${esc(ev.id)}" title="${esc(ev.label)}">${esc(ev.label)}</div>`;
+      });
+      if (dayEvents.length > maxChips) {
+        chipsHtml += `<span class="cal-overflow">+${dayEvents.length - maxChips} more</span>`;
+      }
+    } else if (dayItems.length) {
+      // No clustered event but raw items exist
+      const typeMap = {};
+      dayItems.forEach(i => { typeMap[i.media_type] = (typeMap[i.media_type] || 0) + 1; });
+      const dominant = Object.keys(typeMap).sort((a,b) => typeMap[b] - typeMap[a])[0] || 'mixed';
+      chipsHtml += `<div class="cal-event-chip type-${dominant}">${dayItems.length} ${dominant}${dayItems.length > 1 ? 's' : ''}</div>`;
+    }
+
+    return `<div class="${cls}" data-date="${dateKey}" onclick="showCalDayPopup(event, '${dateKey}')">
+      <span class="cal-day-num">${dayNum}</span>
+      ${chipsHtml}
+    </div>`;
+  }
+
+  window.showCalDayPopup = (evt, dateKey) => {
+    const dayItems = itemsByDate.get(dateKey) || [];
+    if (!dayItems.length) return;
+
+    const popup = document.querySelector('#cal-popup');
+    const d = new Date(dateKey + 'T00:00:00');
+    const label = new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(d);
+
+    let itemsHtml = dayItems.slice(0, 20).map(item => {
+      const thumbHtml = item.thumbnail
+        ? `<img src="${esc(item.thumbnail)}" alt="">`
+        : (item.media_type === 'video' ? '🎥' : '📷');
+      return `<div class="cal-popup-item" onclick="showDetail(itemMap.get('${esc(item.id)}'))">
+        <div class="cal-popup-thumb">${thumbHtml}</div>
+        <div class="cal-popup-info">
+          <strong>${esc(item.filename)}</strong>
+          <small>${esc(fmtDate(item.timestamp))}</small>
+        </div>
+      </div>`;
+    }).join('');
+
+    if (dayItems.length > 20) {
+      itemsHtml += `<p style="color:var(--muted); font-size:11px; padding-top:6px;">+${dayItems.length - 20} more items...</p>`;
+    }
+
+    popup.innerHTML = `<h4>${label} · ${dayItems.length} items</h4>${itemsHtml}`;
+    popup.classList.add('show');
+
+    // Position near click
+    const rect = evt.currentTarget.getBoundingClientRect();
+    popup.style.left = Math.min(rect.right + 8, window.innerWidth - 420) + 'px';
+    popup.style.top = Math.min(rect.top, window.innerHeight - 440) + 'px';
+  };
+
+  // Close popup on outside click
+  document.addEventListener('click', e => {
+    const popup = document.querySelector('#cal-popup');
+    if (!popup.contains(e.target) && !e.target.closest('.cal-day')) {
+      popup.classList.remove('show');
+    }
+  });
+
+  // Calendar navigation
+  document.querySelector('#cal-prev').onclick = () => { state.calMonth--; if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; } renderCalendar(); };
+  document.querySelector('#cal-next').onclick = () => { state.calMonth++; if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; } renderCalendar(); };
+  document.querySelector('#cal-prev-year').onclick = () => { state.calYear--; renderCalendar(); };
+  document.querySelector('#cal-next-year').onclick = () => { state.calYear++; renderCalendar(); };
+  document.querySelector('#cal-today').onclick = () => { const t = new Date(); state.calYear = t.getFullYear(); state.calMonth = t.getMonth(); renderCalendar(); };
+
+  /* ================================================================
+     STRUCTURED GRAPH ENGINE (Canvas 60 FPS)
+     ================================================================ */
+  let graphNodes = [];
+  let graphEdges = [];
+  let animFrameId = null;
+  let hoveredNode = null;
+  let selectedNode = null;
+
+  function initGraphEngine() {
+    const canvas = document.querySelector('#graph-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * window.devicePixelRatio;
+      canvas.height = rect.height * window.devicePixelRatio;
+      ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+    computeGraphLayout(state.graphLayout);
+
+    let isDragging = false, dragStart = { x: 0, y: 0 };
+
+    canvas.onmousedown = e => {
+      isDragging = true;
+      dragStart = { x: e.clientX - state.graphTransform.x, y: e.clientY - state.graphTransform.y };
+    };
+    window.onmousemove = e => {
+      if (isDragging) {
+        state.graphTransform.x = e.clientX - dragStart.x;
+        state.graphTransform.y = e.clientY - dragStart.y;
+      } else {
+        const rect = canvas.getBoundingClientRect();
+        const mx = (e.clientX - rect.left - state.graphTransform.x) / state.graphTransform.scale;
+        const my = (e.clientY - rect.top - state.graphTransform.y) / state.graphTransform.scale;
+        hoveredNode = graphNodes.find(n => Math.hypot(n.x - mx, n.y - my) <= (n.radius || 12));
+        canvas.style.cursor = hoveredNode ? 'pointer' : 'grab';
+      }
+    };
+    window.onmouseup = () => { isDragging = false; };
+    canvas.onwheel = e => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      const zf = e.deltaY < 0 ? 1.12 : 0.89;
+      const ns = Math.max(0.2, Math.min(5, state.graphTransform.scale * zf));
+      state.graphTransform.x = mx - (mx - state.graphTransform.x) * (ns / state.graphTransform.scale);
+      state.graphTransform.y = my - (my - state.graphTransform.y) * (ns / state.graphTransform.scale);
+      state.graphTransform.scale = ns;
+    };
+    canvas.onclick = () => { if (hoveredNode) { selectedNode = hoveredNode; if (hoveredNode.type === 'MediaItem') showDetail(itemMap.get(hoveredNode.id)); } };
+
+    document.querySelector('#zoom-in').onclick = () => { state.graphTransform.scale = Math.min(5, state.graphTransform.scale * 1.25); };
+    document.querySelector('#zoom-out').onclick = () => { state.graphTransform.scale = Math.max(0.2, state.graphTransform.scale * 0.8); };
+    document.querySelector('#zoom-reset').onclick = () => { state.graphTransform = { x: canvas.clientWidth / 2, y: canvas.clientHeight / 2, scale: 1 }; };
+
+    function loop() { drawGraph(ctx, canvas); animFrameId = requestAnimationFrame(loop); }
+    cancelAnimationFrame(animFrameId);
+    loop();
+  }
+
+  function computeGraphLayout(layoutType) {
+    const rawNodes = graph.nodes || [];
+    graphNodes = rawNodes.map(n => ({ ...n, x: 0, y: 0, radius: n.type === 'Year' ? 22 : n.type === 'Event' ? 16 : n.type === 'Place' ? 12 : 8 }));
+    graphEdges = [...(graph.edges || [])];
+    const nodeMap = new Map(graphNodes.map(n => [n.id, n]));
+    const s = state.orbitRadiusScale;
+
+    if (layoutType === 'orbit') {
+      const years = graphNodes.filter(n => n.type === 'Year');
+      const evs = graphNodes.filter(n => n.type === 'Event');
+      const media = graphNodes.filter(n => n.type === 'MediaItem');
+      years.forEach((y, i) => { const a = (i / Math.max(1, years.length)) * Math.PI * 2; y.x = Math.cos(a) * 160 * s; y.y = Math.sin(a) * 160 * s; });
+      evs.forEach((e, i) => { const a = (i / Math.max(1, evs.length)) * Math.PI * 2; const r = (320 + (i % 2) * 50) * s; e.x = Math.cos(a) * r; e.y = Math.sin(a) * r; });
+      const ec = new Map();
+      media.forEach(m => { const eid = m.event_id; if (!ec.has(eid)) ec.set(eid, []); ec.get(eid).push(m); });
+      ec.forEach((children, eid) => {
+        const p = nodeMap.get(eid); const px = p ? p.x : 0, py = p ? p.y : 0;
+        children.forEach((c, ci) => { const a = (ci / Math.max(1, children.length)) * Math.PI * 2; const r = (55 + (ci % 3) * 18) * s; c.x = px + Math.cos(a) * r; c.y = py + Math.sin(a) * r; });
+      });
+    } else if (layoutType === 'timeline_route') {
+      const oe = graphNodes.filter(n => n.type === 'Event').sort((a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0));
+      oe.forEach((e, i) => {
+        e.x = (i - oe.length / 2) * 180 * s; e.y = Math.sin(i * 0.7) * 90;
+        graphNodes.filter(n => n.event_id === e.id).forEach((m, mi) => {
+          const side = mi % 2 === 0 ? 1 : -1;
+          m.x = e.x + ((mi % 4) - 2) * 15;
+          m.y = e.y + side * (60 + Math.floor(mi / 2) * 35);
+        });
+      });
+    } else {
+      graphNodes.forEach((n, i) => {
+        const c = n.community || 0; const ca = c * 1.4; const cr = 240 * s;
+        n.x = Math.cos(ca) * cr + Math.cos(i * 0.6) * (30 + (i % 12) * 12);
+        n.y = Math.sin(ca) * cr + Math.sin(i * 0.6) * (30 + (i % 12) * 12);
+      });
+    }
+  }
+
+  function drawGraph(ctx, canvas) {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    ctx.clearRect(0, 0, w * window.devicePixelRatio, h * window.devicePixelRatio);
+    ctx.save();
+    ctx.translate(state.graphTransform.x, state.graphTransform.y);
+    ctx.scale(state.graphTransform.scale, state.graphTransform.scale);
+    const nm = new Map(graphNodes.map(n => [n.id, n]));
+
+    if (state.graphLayout === 'orbit') {
+      [160, 320, 370].forEach(r => {
+        ctx.beginPath(); ctx.arc(0, 0, r * state.orbitRadiusScale, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)'; ctx.lineWidth = 1; ctx.setLineDash([4, 6]); ctx.stroke(); ctx.setLineDash([]);
+      });
+    }
+
+    graphEdges.forEach(e => {
+      const a = nm.get(e.source), b = nm.get(e.target); if (!a || !b) return;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = e.type === 'PART_OF_EVENT' ? 'rgba(167, 139, 250, 0.25)' : 'rgba(51, 65, 85, 0.4)';
+      ctx.lineWidth = e.type === 'SEQUENCE' ? 1.5 : 0.8; ctx.stroke();
+    });
+
+    graphNodes.forEach(node => {
+      const isH = hoveredNode && hoveredNode.id === node.id;
+      const isS = selectedNode && selectedNode.id === node.id;
+      const r = (node.radius || 8) * (isH ? 1.25 : 1);
+      ctx.beginPath(); ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = node.color || '#38bdf8';
+      ctx.shadowColor = node.color || '#38bdf8'; ctx.shadowBlur = isH || isS ? 18 : 5; ctx.fill(); ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = isS ? 2.5 : 1; ctx.stroke();
+      if (state.graphTransform.scale > 0.8 || node.type !== 'MediaItem' || isH) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = node.type === 'Year' ? 'bold 12px sans-serif' : node.type === 'Event' ? 'bold 10px sans-serif' : '9px sans-serif';
+        ctx.textAlign = 'center'; ctx.fillText(String(node.label || '').slice(0, 22), node.x, node.y + r + 13);
+      }
+    });
+    ctx.restore();
+  }
+
+  /* ================================================================
+     WORLD MAP & PLACES
+     ================================================================ */
+  let leafletMap = null, mapMarkers = [];
+
+  function initMapEngine() {
+    if (leafletMap || typeof L === 'undefined') return;
+    leafletMap = L.map('places-map').setView([20, 0], 2);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OSM &copy; CARTO', subdomains: 'abcd', maxZoom: 19
+    }).addTo(leafletMap);
+
+    const gpsItems = items.filter(i => i.gps);
+    mapMarkers = gpsItems.map(item => {
+      const m = L.circleMarker([item.gps.latitude, item.gps.longitude], {
+        radius: 7, fillColor: '#38bdf8', color: '#ffffff', weight: 1.5, opacity: 1, fillOpacity: 0.85
+      }).addTo(leafletMap);
+      m.bindPopup(`<div style="color:#0f172a;font-family:sans-serif;"><strong>${esc(item.filename)}</strong><br><small>${esc(fmtDate(item.timestamp))}</small><br><button onclick="showDetailById('${esc(item.id)}')" style="margin-top:4px;background:#0284c7;color:#fff;padding:3px 7px;border-radius:4px;font-size:11px;cursor:pointer;border:none;">View</button></div>`);
+      return { item, marker: m };
+    });
+
+    const pList = document.querySelector('#places-list');
+    pList.innerHTML = gpsItems.length
+      ? gpsItems.map(i => `<div class="place-item" onclick="flyToPlace(${i.gps.latitude},${i.gps.longitude},'${esc(i.id)}')"><strong>${esc(i.filename)}</strong><small>${i.gps.latitude.toFixed(3)}°, ${i.gps.longitude.toFixed(3)}°</small></div>`).join('')
+      : '<p style="color:var(--muted);font-size:11px;">No GPS media found.</p>';
+  }
+
+  window.flyToPlace = (lat, lng, id) => { if (!leafletMap) return; leafletMap.flyTo([lat, lng], 13, { duration: 1.2 }); const t = mapMarkers.find(m => m.item.id === id); if (t) t.marker.openPopup(); };
+
+  /* ================================================================
+     LIGHTBOX & MODAL
+     ================================================================ */
+  window.showDetailById = id => showDetail(itemMap.get(id));
+
+  function showDetail(item) {
+    if (!item) return;
+    const pb = document.querySelector('#modal-preview-box');
+    if (item.media_type === 'video') pb.innerHTML = `<video controls autoplay src="${esc(item.source_uri)}"></video>`;
+    else pb.innerHTML = `<img src="${esc(item.source_uri)}" alt="${esc(item.filename)}" onerror="this.src='${esc(item.thumbnail||'')}'">`;
+
+    const topics = (item.topics || []).map(t => `<span class="tag-pill">${esc(t)}</span>`).join('') || '<span style="color:var(--muted)">None</span>';
+    const cam = [item.camera_make, item.camera_model].filter(Boolean).join(' ') || '—';
+    const gps = item.gps ? `${item.gps.latitude.toFixed(4)}°, ${item.gps.longitude.toFixed(4)}°` : 'None';
+
+    // AI Description section
+    const aiDesc = item.ai_description || '';
+    const aiScene = item.ai_scene || '';
+    const aiDescHtml = aiDesc ? `
+      <div>
+        <div class="ocr-header">
+          <strong style="font-size:11px;color:#cbd5e1;">🧠 AI Description</strong>
+        </div>
+        <div class="ocr-container" style="color:var(--accent-cyan);">${esc(aiDesc)}</div>
+      </div>` : '';
+
+    // Audio Transcript section (for videos)
+    const aiTranscript = item.ai_transcript || '';
+    const transcriptHtml = aiTranscript ? `
+      <div>
+        <div class="ocr-header">
+          <strong style="font-size:11px;color:#cbd5e1;">🎙️ Audio Transcript</strong>
+          <button class="copy-btn" onclick="navigator.clipboard.writeText(document.querySelector('#transcript-content').textContent)">📋 Copy</button>
+        </div>
+        <div class="ocr-container" id="transcript-content" style="color:var(--accent-amber);">${esc(aiTranscript)}</div>
+      </div>` : '';
+
+    document.querySelector('#modal-info-box').innerHTML = `
+      <h2>${esc(item.filename)}</h2>
+      <div class="modal-meta-grid">
+        <dt>Captured</dt><dd>${esc(fmtDate(item.timestamp))}</dd>
+        <dt>Type</dt><dd>${esc(item.media_type)} (${Math.round((item.classification_confidence||1)*100)}%)</dd>
+        <dt>Dimensions</dt><dd>${item.width ? `${item.width}×${item.height}` : '—'}</dd>
+        <dt>Duration</dt><dd>${esc(fmtDuration(item.duration))}</dd>
+        <dt>Camera</dt><dd>${esc(cam)}</dd>
+        <dt>Location</dt><dd>${esc(gps)}</dd>
+        <dt>Topics</dt><dd>${topics}</dd>
+      </div>
+      ${aiDescHtml}
+      ${transcriptHtml}
+      <div>
+        <div class="ocr-header">
+          <strong style="font-size:11px;color:#cbd5e1;">📝 OCR Text</strong>
+          ${item.ocr_text ? `<button class="copy-btn" onclick="navigator.clipboard.writeText(document.querySelector('#ocr-text-content').textContent)">📋 Copy</button>` : ''}
+        </div>
+        <div class="ocr-container" id="ocr-text-content">${esc(item.ocr_text || 'No OCR text.')}</div>
+      </div>`;
+    document.querySelector('#detail-modal').showModal();
+  }
+
+  /* ================================================================
+     MANAGEMENT UI ACTIONS
+     ================================================================ */
+  window.copyRescanCmd = () => {
+    const cmd = `python -m memorygraph scan "${DATA.source_root || '.'}" --output "./output" --force`;
+    navigator.clipboard.writeText(cmd); alert('Copied:\n' + cmd);
+  };
+  window.exportIndexJson = () => { const b = new Blob([JSON.stringify(DATA, null, 2)], { type: 'application/json' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = 'memorygraph_index.json'; a.click(); };
+  window.exportGraphJson = () => { const b = new Blob([JSON.stringify(DATA.graph, null, 2)], { type: 'application/json' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = 'memorygraph_graph.json'; a.click(); };
+  window.copyBundleCmd = () => {
+    const cmd = `python -m memorygraph bundle "${DATA.source_root || './output'}"`;
+    navigator.clipboard.writeText(cmd); alert('Copied:\n' + cmd);
+  };
+  window.copyApplyCmd = () => {
+    const cmd = `python -m memorygraph apply-ai ./enriched_metadata.json --index "${DATA.source_root || './output'}/index.json"`;
+    navigator.clipboard.writeText(cmd); alert('Copied:\n' + cmd);
+  };
+
+  /* ================================================================
+     DYNAMIC EVENT RE-CLUSTERING
+     ================================================================ */
+  document.querySelector('#gap-slider').oninput = e => {
+    const gap = parseFloat(e.target.value);
+    state.eventGapHours = gap;
+    document.querySelector('#gap-val').textContent = `${gap.toFixed(1)} h`;
+    recluster(gap);
+    renderTimeline();
+    buildEventDateIndex();
+    if (state.view === 'calendar') renderCalendar();
+    computeGraphLayout(state.graphLayout);
+  };
+
+  function recluster(gapHours) {
+    const thMs = gapHours * 3600000;
+    const sorted = [...items].sort((a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0));
+    let groups = [], cur = [], last = null;
+    sorted.forEach(item => {
+      const t = new Date(item.timestamp || 0).getTime();
+      if (cur.length && last && (t - last > thMs)) { groups.push(cur); cur = []; }
+      cur.push(item); last = t;
+    });
+    if (cur.length) groups.push(cur);
+    events = groups.map((g, i) => ({
+      id: `event:dyn_${i}`, label: `${fmtDate(g[0].timestamp)} · ${g.length} items`,
+      start: g[0].timestamp, count: g.length, media_ids: g.map(it => it.id),
+      dominant_type: g.reduce((m, it) => { m[it.media_type] = (m[it.media_type]||0)+1; return m; }, {}),
+    }));
+    events.forEach(ev => {
+      const dt = ev.dominant_type;
+      ev.dominant_type = typeof dt === 'object' ? Object.keys(dt).sort((a,b) => dt[b] - dt[a])[0] || 'mixed' : dt;
+      ev.media_ids.forEach(id => { const it = itemMap.get(id); if (it) it.event_id = ev.id; });
+    });
+    updateStats();
+  }
+
+  document.querySelector('#orbit-scale-slider').oninput = e => {
+    state.orbitRadiusScale = parseFloat(e.target.value);
+    document.querySelector('#orbit-scale-val').textContent = `${state.orbitRadiusScale.toFixed(1)}x`;
+    computeGraphLayout(state.graphLayout);
+  };
+
+  /* ================================================================
+     NAVIGATION
+     ================================================================ */
+  const viewConfig = {
+    timeline:  ['Timeline Stream', 'Chronological episodic view of your visual memory'],
+    calendar:  ['Calendar', 'Google Calendar-style monthly view with event chips'],
+    graph:     ['Structured Graph', 'Concentric orbits & timeline routes organizing all memories'],
+    map:       ['World Map', 'Geographical locations and travel clusters'],
+    gallery:   ['Gallery', 'Dense visual grid with instant filters'],
+    manage:    ['Settings & Export', 'Manage indexing, clustering, OCR, AI, and data exports']
+  };
+
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.onclick = () => {
+      const v = btn.dataset.view;
+      state.view = v;
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
+      document.querySelectorAll('.view-content').forEach(vc => vc.classList.remove('active'));
+      document.querySelector(`#view-${v}`).classList.add('active');
+      const [title, sub] = viewConfig[v] || [v, ''];
+      document.querySelector('#view-title').textContent = title;
+      document.querySelector('#view-subtitle').textContent = sub;
+      if (v === 'timeline') renderTimeline();
+      if (v === 'gallery') renderGallery();
+      if (v === 'calendar') renderCalendar();
+      if (v === 'graph') { const c = document.querySelector('#graph-canvas'); state.graphTransform = { x: c.clientWidth / 2, y: c.clientHeight / 2, scale: 1 }; }
+      if (v === 'map') { initMapEngine(); setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 200); }
+    };
+  });
+
+  // Filters
+  document.querySelectorAll('.filter-pill').forEach(p => {
+    p.onclick = () => {
+      state.filter = p.dataset.filter;
+      document.querySelectorAll('.filter-pill').forEach(pp => pp.classList.toggle('active', pp === p));
+      renderTimeline(); renderGallery();
+    };
+  });
+
+  // AI Chips
+  document.querySelectorAll('.ai-chip').forEach(c => {
+    c.onclick = () => {
+      const t = c.dataset.ai;
+      if (t === 'gps') { document.querySelector('[data-view="map"]').click(); return; }
+      state.filter = t === 'video' ? 'video' : t === 'code' ? 'screenshot' : 'all';
+      state.search = t === 'receipt' ? 'receipt' : t === 'code' ? 'code' : '';
+      document.querySelector('#global-search').value = state.search;
+      renderTimeline();
+    };
+  });
+
+  // Graph Layout Switcher
+  document.querySelectorAll('.layout-btn').forEach(b => {
+    b.onclick = () => { state.graphLayout = b.dataset.layout; document.querySelectorAll('.layout-btn').forEach(bb => bb.classList.toggle('active', bb === b)); computeGraphLayout(state.graphLayout); };
+  });
+
+  // Global Search
+  document.querySelector('#global-search').oninput = e => { state.search = e.target.value.trim(); renderTimeline(); renderGallery(); };
+
+  // Card click delegation
+  document.addEventListener('click', e => { const c = e.target.closest('.item-card'); if (c) showDetail(itemMap.get(c.dataset.id)); });
+
+  // Modal close
+  document.querySelector('#modal-close-btn').onclick = () => document.querySelector('#detail-modal').close();
+  document.querySelector('#detail-modal').onclick = e => { if (e.target.id === 'detail-modal') e.target.close(); };
+
+  /* ================================================================
+     INIT
+     ================================================================ */
+  buildDateIndex();
+  buildEventDateIndex();
+  updateStats();
+  renderTimeline();
+  initGraphEngine();
+
+  // Auto-detect calendar start from data
+  if (items.length) {
+    const latest = items.reduce((best, i) => {
+      const t = new Date(i.timestamp || 0).getTime();
+      return t > best ? t : best;
+    }, 0);
+    if (latest) {
+      const d = new Date(latest);
+      state.calYear = d.getFullYear();
+      state.calMonth = d.getMonth();
+    }
+  }
+</script>
+</body>
+</html>

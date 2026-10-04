@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+node_modules/
+output/
+sample_output/
+.memorygraph.env
+.DS_Store
+Thumbs.db
+*.log

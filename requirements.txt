@@ -1,0 +1,10 @@
+Pillow>=10.0
+Jinja2>=3.1
+networkx>=3.2
+tqdm>=4.66
+
+# Optional local integrations (install the engine you prefer):
+# easyocr>=1.7
+# pytesseract>=0.3.13
+# pillow-heif>=0.18
+
