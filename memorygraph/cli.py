@@ -34,7 +34,8 @@ def _source_uri(path: str) -> str:
         try:
             return Path(path).as_uri()
         except Exception:
-            return f"file:///{str(path).replace('\\', '/')}"
+            normalized = str(path).replace("\\", "/")
+            return f"file:///{normalized}"
 
 
 def _process_record(record: dict, ocr: OCRProcessor) -> dict:
