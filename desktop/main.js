@@ -6,6 +6,7 @@
  */
 
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const net = require('net');
@@ -85,13 +86,14 @@ function stopPythonServer() {
 
 // ─── Window & App ───────────────────────────────────────────────
 function createWindow() {
+  const iconPath = path.join(__dirname, 'icon.png');
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
     minWidth: 900,
     minHeight: 600,
     title: 'MemoryGraph',
-    icon: path.join(__dirname, 'icon.png'),
+    ...(fs.existsSync(iconPath) ? { icon: iconPath } : {}),
     backgroundColor: '#070b14',
     titleBarStyle: 'hiddenInset',
     webPreferences: {
@@ -262,8 +264,14 @@ ipcMain.handle('open-save-dialog', async (_, defaultPath) => {
 
 // ─── App Lifecycle ──────────────────────────────────────────────
 app.whenReady().then(async () => {
-  // Determine output directory (use sample_output as default for founder MVP)
-  const outputDir = path.join(PROJECT_ROOT, 'sample_output');
+  // Prefer ./output, falling back to ./sample_output if it already has an index
+  const defaultOutput = path.join(PROJECT_ROOT, 'output');
+  const sampleOutput = path.join(PROJECT_ROOT, 'sample_output');
+  const outputDir =
+    !fs.existsSync(path.join(defaultOutput, 'index.json')) &&
+    fs.existsSync(path.join(sampleOutput, 'index.json'))
+      ? sampleOutput
+      : defaultOutput;
 
   createWindow();
   buildMenu();

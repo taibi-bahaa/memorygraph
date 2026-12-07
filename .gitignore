@@ -1,13 +1,37 @@
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
 *.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
 dist/
 build/
+
+# Node / Electron
 node_modules/
+desktop/node_modules/
+desktop/dist/
+desktop/out/
+
+# Local MemoryGraph outputs, databases & secrets
 output/
 sample_output/
+lancedb/
+*.db
+*.sqlite
+*.sqlite3
+colab_bundle.zip
+enriched_metadata.json
 .memorygraph.env
+.env
+
+# OS & editor files
 .DS_Store
 Thumbs.db
 *.log
+.vscode/
+.idea/

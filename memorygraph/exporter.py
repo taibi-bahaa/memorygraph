@@ -87,7 +87,11 @@ def export_viewer(
             node["thumbnail"] = thumbnails.get(node["id"])
     write_json(output / "graph.json", graph_payload)
 
-    template_directory = Path(__file__).resolve().parent.parent / "templates"
+    candidate_dirs = [
+        Path(__file__).resolve().parent / "templates",
+        Path(__file__).resolve().parent.parent / "templates",
+    ]
+    template_directory = next((d for d in candidate_dirs if (d / "timeline_graph.html").exists()), candidate_dirs[-1])
     environment = Environment(
         loader=FileSystemLoader(template_directory),
         autoescape=select_autoescape(["html", "xml"]),

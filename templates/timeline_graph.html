@@ -1680,11 +1680,11 @@
   window.exportIndexJson = () => { const b = new Blob([JSON.stringify(DATA, null, 2)], { type: 'application/json' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = 'memorygraph_index.json'; a.click(); };
   window.exportGraphJson = () => { const b = new Blob([JSON.stringify(DATA.graph, null, 2)], { type: 'application/json' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = 'memorygraph_graph.json'; a.click(); };
   window.copyBundleCmd = () => {
-    const cmd = `python -m memorygraph bundle "${DATA.source_root || './output'}"`;
+    const cmd = `python -m memorygraph bundle "./output"`;
     navigator.clipboard.writeText(cmd); alert('Copied:\n' + cmd);
   };
   window.copyApplyCmd = () => {
-    const cmd = `python -m memorygraph apply-ai ./enriched_metadata.json --index "${DATA.source_root || './output'}/index.json"`;
+    const cmd = `python -m memorygraph apply-ai ./enriched_metadata.json --index "./output/index.json"`;
     navigator.clipboard.writeText(cmd); alert('Copied:\n' + cmd);
   };
 

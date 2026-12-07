@@ -1,0 +1,86 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "memorygraph"
+version = "0.1.0"
+description = "Local-first visual knowledge graph, chronological timeline, and semantic media OS"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [
+  { name = "Baha" },
+]
+keywords = [
+  "media-organizer",
+  "knowledge-graph",
+  "photos",
+  "timeline",
+  "ocr",
+  "local-first",
+  "electron",
+  "semantic-search",
+]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Environment :: Web Environment",
+  "Intended Audience :: End Users/Desktop",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Multimedia :: Graphics",
+  "Topic :: Multimedia :: Video",
+  "Topic :: Scientific/Engineering :: Visualization",
+]
+dependencies = [
+  "Pillow>=10.0",
+  "Jinja2>=3.1",
+  "networkx>=3.2",
+  "tqdm>=4.66",
+]
+
+[project.optional-dependencies]
+ocr = [
+  "pytesseract>=0.3.13",
+  "easyocr>=1.7",
+]
+heif = [
+  "pillow-heif>=0.18",
+]
+ai = [
+  "openai>=1.40",
+  "google-generativeai>=0.8",
+  "anthropic>=0.34",
+]
+search = [
+  "lancedb>=0.12",
+  "pyarrow>=16.0",
+]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+]
+all = [
+  "memorygraph[ocr,heif,ai,search]",
+]
+
+[project.urls]
+Homepage = "https://github.com/taibi-bahaa/memorygraph"
+Repository = "https://github.com/taibi-bahaa/memorygraph"
+Issues = "https://github.com/taibi-bahaa/memorygraph/issues"
+
+[project.scripts]
+memorygraph = "memorygraph.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["memorygraph*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"

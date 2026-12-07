@@ -1,13 +1,21 @@
 {
   "name": "memorygraph-desktop",
   "version": "0.1.0",
-  "description": "MemoryGraph — Visual Knowledge & Media OS",
+  "description": "MemoryGraph — Local-first visual knowledge & media OS desktop app",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dev": "electron . --dev"
+    "dev": "electron . --dev",
+    "check": "node --check main.js && node --check preload.js"
   },
-  "author": "MemoryGraph",
+  "keywords": [
+    "memorygraph",
+    "electron",
+    "media-organizer",
+    "knowledge-graph",
+    "local-first"
+  ],
+  "author": "MemoryGraph Contributors",
   "license": "MIT",
   "devDependencies": {
     "electron": "^33.0.0"

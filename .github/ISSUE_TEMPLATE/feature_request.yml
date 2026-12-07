@@ -1,0 +1,28 @@
+name: Feature Request
+description: Suggest an improvement or new capability for MemoryGraph
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What workflow or pain point would this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe the feature, CLI command, or UI behavior you envision.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: Local-First Alignment
+      options:
+        - label: This feature preserves read-only access to original user media files
+        - label: This feature can work offline or as an opt-in integration
